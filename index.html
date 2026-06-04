@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Samriddhi — Video Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Sans:wght@300;400;500;600&family=Righteous&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --yellow: #FFE135;
+    --coral: #FF6B6B;
+    --mint: #4ECDC4;
+    --lavender: #C77DFF;
+    --peach: #FF9A76;
+    --sky: #74D7FF;
+    --green: #06D6A0;
+    --pink: #FF4D8B;
+    --bg: #FFFBF0;
+    --dark: #1A1A2E;
+    --text: #2D2D2D;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* CUSTOM CURSOR */
+  .cursor {
+    width: 18px; height: 18px;
+    background: var(--coral);
+    border-radius: 50%;
+    position: fixed; top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: transform 0.15s ease, background 0.3s;
+    mix-blend-mode: multiply;
+  }
+  .cursor-trail {
+    width: 40px; height: 40px;
+    border: 2px solid var(--lavender);
+    border-radius: 50%;
+    position: fixed; top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: all 0.4s ease;
+    opacity: 0.6;
+  }
+
+  /* NOISE TEXTURE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 9990; opacity: 0.4;
+  }
+
+  /* ===== NAVBAR ===== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 1.2rem 5%;
+    background: rgba(255,251,240,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 2px solid var(--yellow);
+  }
+  .nav-logo {
+    font-family: 'Righteous', cursive;
+    font-size: 1.6rem;
+    color: var(--dark);
+    text-decoration: none;
+    letter-spacing: 1px;
+  }
+  .nav-logo span { color: var(--coral); }
+  nav ul { list-style: none; display: flex; gap: 2rem; }
+  nav ul li a {
+    font-weight: 500; color: var(--text); text-decoration: none;
+    font-size: 0.95rem; position: relative; padding-bottom: 2px;
+  }
+  nav ul li a::after {
+    content: ''; position: absolute; bottom: 0; left: 0;
+    width: 0; height: 2px; background: var(--coral);
+    transition: width 0.3s ease;
+  }
+  nav ul li a:hover::after { width: 100%; }
+  .nav-cta {
+    background: var(--dark); color: #fff !important;
+    padding: 0.5rem 1.4rem; border-radius: 50px;
+    transition: background 0.3s, transform 0.2s !important;
+  }
+  .nav-cta:hover { background: var(--coral) !important; transform: scale(1.05); }
+  .nav-cta::after { display: none !important; }
+
+  /* ===== HERO ===== */
+  #hero {
+    min-height: 100vh;
+    padding: 8rem 5% 4rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Floating blobs */
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.25;
+    animation: floatBlob 8s ease-in-out infinite;
+  }
+  .blob-1 { width: 500px; height: 500px; background: var(--yellow); top: -100px; right: -150px; animation-delay: 0s; }
+  .blob-2 { width: 350px; height: 350px; background: var(--coral); bottom: 0; left: -100px; animation-delay: 2s; }
+  .blob-3 { width: 300px; height: 300px; background: var(--mint); top: 40%; right: 30%; animation-delay: 4s; }
+  @keyframes floatBlob {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(30px, -30px) scale(1.05); }
+  }
+
+  .hero-text { position: relative; z-index: 2; }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: var(--yellow); color: var(--dark);
+    padding: 0.4rem 1rem; border-radius: 50px;
+    font-size: 0.85rem; font-weight: 600;
+    margin-bottom: 1.5rem;
+    animation: bounceIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .hero-badge::before { content: '✨'; }
+
+  @keyframes bounceIn {
+    from { opacity: 0; transform: translateY(-20px) scale(0.8); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .hero-name {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(3.5rem, 7vw, 6rem);
+    font-weight: 900;
+    line-height: 1.05;
+    color: var(--dark);
+    animation: slideUp 0.8s 0.2s ease both;
+  }
+  .hero-name .highlight {
+    color: var(--coral);
+    font-style: italic;
+    position: relative;
+  }
+  .hero-name .highlight::after {
+    content: '';
+    position: absolute;
+    bottom: 4px; left: 0; right: 0;
+    height: 8px;
+    background: var(--yellow);
+    z-index: -1;
+    transform: skewX(-5deg);
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(40px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero-title {
+    font-size: clamp(1.1rem, 2vw, 1.4rem);
+    color: var(--lavender);
+    font-weight: 600;
+    margin: 1rem 0;
+    animation: slideUp 0.8s 0.35s ease both;
+  }
+
+  .hero-desc {
+    font-size: 1.05rem;
+    line-height: 1.7;
+    color: #555;
+    max-width: 480px;
+    margin-bottom: 2rem;
+    animation: slideUp 0.8s 0.5s ease both;
+  }
+
+  .hero-btns {
+    display: flex; gap: 1rem; flex-wrap: wrap;
+    animation: slideUp 0.8s 0.65s ease both;
+  }
+
+  .btn-primary {
+    background: var(--dark); color: #fff;
+    padding: 0.9rem 2.2rem; border-radius: 50px;
+    font-weight: 600; font-size: 1rem;
+    text-decoration: none;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    transition: transform 0.2s, background 0.3s, box-shadow 0.3s;
+    box-shadow: 4px 4px 0 var(--coral);
+  }
+  .btn-primary:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0 var(--coral);
+    background: var(--coral);
+  }
+
+  .btn-secondary {
+    background: transparent; color: var(--dark);
+    padding: 0.9rem 2.2rem; border-radius: 50px;
+    font-weight: 600; font-size: 1rem;
+    text-decoration: none;
+    border: 2.5px solid var(--dark);
+    transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 0.5rem;
+  }
+  .btn-secondary:hover {
+    background: var(--yellow);
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 var(--dark);
+  }
+
+  /* Hero visual side */
+  .hero-visual {
+    position: relative; z-index: 2;
+    display: flex; justify-content: center; align-items: center;
+    animation: slideUp 0.8s 0.4s ease both;
+  }
+
+  .hero-card {
+    background: #fff;
+    border-radius: 24px;
+    border: 3px solid var(--dark);
+    box-shadow: 10px 10px 0 var(--yellow);
+    padding: 2rem;
+    max-width: 380px;
+    width: 100%;
+    position: relative;
+  }
+
+  .hero-card-tag {
+    position: absolute; top: -16px; right: 24px;
+    background: var(--coral); color: #fff;
+    padding: 0.3rem 1rem; border-radius: 50px;
+    font-size: 0.8rem; font-weight: 700;
+    border: 2px solid var(--dark);
+  }
+
+  .tools-grid {
+    display: flex; flex-wrap: wrap; gap: 0.6rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .tool-chip {
+    padding: 0.35rem 0.9rem;
+    border-radius: 50px;
+    font-size: 0.8rem; font-weight: 600;
+    border: 2px solid var(--dark);
+    transition: transform 0.2s;
+  }
+  .tool-chip:hover { transform: scale(1.08) rotate(-2deg); }
+  .tc-1 { background: var(--yellow); }
+  .tc-2 { background: var(--mint); }
+  .tc-3 { background: var(--peach); }
+  .tc-4 { background: var(--lavender); color: #fff; }
+  .tc-5 { background: var(--sky); }
+  .tc-6 { background: var(--pink); color: #fff; }
+  .tc-7 { background: var(--green); }
+
+  .hero-stat {
+    display: flex; justify-content: space-between;
+    padding-top: 1rem;
+    border-top: 2px dashed #e0e0e0;
+  }
+  .stat-item { text-align: center; }
+  .stat-num {
+    font-family: 'Righteous', cursive;
+    font-size: 2rem; color: var(--dark); display: block;
+  }
+  .stat-label { font-size: 0.75rem; color: #888; }
+
+  /* ===== SECTION STYLES ===== */
+  section { padding: 6rem 5%; }
+
+  .section-tag {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    font-size: 0.8rem; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--coral);
+    margin-bottom: 0.8rem;
+  }
+
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 900;
+    color: var(--dark);
+    line-height: 1.15;
+    margin-bottom: 1rem;
+  }
+
+  /* ===== WORK SECTION ===== */
+  #work { background: var(--dark); position: relative; overflow: hidden; }
+  #work .section-tag { color: var(--yellow); }
+  #work .section-title { color: #fff; }
+  #work .section-sub { color: rgba(255,255,255,0.6); max-width: 500px; line-height: 1.7; }
+
+  .work-header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 1rem;
+    margin-bottom: 3rem;
+  }
+
+  .video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .video-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 20px;
+    border: 2px solid rgba(255,255,255,0.1);
+    overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+    position: relative;
+  }
+  .video-card:hover {
+    transform: translateY(-6px);
+    border-color: var(--yellow);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+  }
+
+  .video-card video {
+    width: 100%;
+    display: block;
+    aspect-ratio: 9/16;
+    object-fit: cover;
+    background: #000;
+  }
+
+  .video-card-info {
+    padding: 1rem 1.2rem 1.2rem;
+  }
+  .video-card-label {
+    display: inline-block;
+    padding: 0.2rem 0.7rem;
+    border-radius: 50px;
+    font-size: 0.7rem; font-weight: 700;
+    margin-bottom: 0.5rem;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .label-reel { background: var(--coral); color: #fff; }
+  .label-social { background: var(--mint); color: var(--dark); }
+  .label-edit { background: var(--lavender); color: #fff; }
+
+  .video-card-title {
+    color: #fff; font-weight: 600; font-size: 0.95rem;
+  }
+
+  /* ===== SKILLS ===== */
+  #skills {
+    background: linear-gradient(135deg, #fff9f0 0%, #fff0f8 100%);
+    position: relative;
+  }
+
+  .skills-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    align-items: center;
+  }
+
+  .skills-text .section-sub {
+    color: #666; line-height: 1.8; margin-bottom: 2rem;
+  }
+
+  .skills-list { display: flex; flex-direction: column; gap: 1rem; }
+
+  .skill-bar-item {}
+  .skill-bar-top {
+    display: flex; justify-content: space-between;
+    font-weight: 600; font-size: 0.9rem;
+    margin-bottom: 0.4rem;
+    color: var(--dark);
+  }
+  .skill-bar-track {
+    height: 10px; border-radius: 50px;
+    background: #e8e8e8;
+    overflow: hidden;
+    border: 1.5px solid var(--dark);
+  }
+  .skill-bar-fill {
+    height: 100%; border-radius: 50px;
+    animation: growBar 1.5s ease both;
+  }
+  @keyframes growBar {
+    from { width: 0 !important; }
+  }
+
+  .tools-showcase {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+
+  .tool-box {
+    background: #fff;
+    border: 2.5px solid var(--dark);
+    border-radius: 16px;
+    padding: 1.2rem 1rem;
+    text-align: center;
+    transition: transform 0.25s, box-shadow 0.25s;
+    cursor: default;
+  }
+  .tool-box:hover {
+    transform: translate(-3px, -3px);
+  }
+  .tool-box .tool-icon { font-size: 2rem; margin-bottom: 0.4rem; display: block; }
+  .tool-box .tool-name { font-weight: 700; font-size: 0.85rem; color: var(--dark); }
+
+  .tb-1:hover { box-shadow: 5px 5px 0 var(--yellow); }
+  .tb-2:hover { box-shadow: 5px 5px 0 var(--coral); }
+  .tb-3:hover { box-shadow: 5px 5px 0 var(--mint); }
+  .tb-4:hover { box-shadow: 5px 5px 0 var(--lavender); }
+  .tb-5:hover { box-shadow: 5px 5px 0 var(--peach); }
+  .tb-6:hover { box-shadow: 5px 5px 0 var(--sky); }
+  .tb-7:hover { box-shadow: 5px 5px 0 var(--pink); }
+  .tb-8:hover { box-shadow: 5px 5px 0 var(--green); }
+  .tb-9:hover { box-shadow: 5px 5px 0 var(--yellow); }
+
+  /* ===== WHY ME ===== */
+  #why {
+    background: var(--yellow);
+    position: relative;
+    overflow: hidden;
+  }
+  #why .section-tag { color: var(--dark); }
+  #why .section-title { color: var(--dark); }
+
+  .why-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+    margin-top: 3rem;
+  }
+
+  .why-card {
+    background: #fff;
+    border-radius: 20px;
+    border: 2.5px solid var(--dark);
+    padding: 1.8rem;
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+  .why-card:hover {
+    transform: translate(-4px, -4px);
+    box-shadow: 8px 8px 0 var(--dark);
+  }
+
+  .why-icon {
+    font-size: 2.5rem; margin-bottom: 1rem; display: block;
+  }
+  .why-card h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem; font-weight: 700;
+    color: var(--dark); margin-bottom: 0.6rem;
+  }
+  .why-card p { font-size: 0.9rem; color: #555; line-height: 1.7; }
+
+  /* ===== PROCESS ===== */
+  #process { background: #fff; }
+
+  .process-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 3rem;
+    position: relative;
+  }
+
+  .process-step {
+    background: var(--bg);
+    border: 2.5px solid var(--dark);
+    border-radius: 20px;
+    padding: 1.8rem 1.5rem;
+    position: relative;
+    transition: transform 0.3s;
+  }
+  .process-step:hover { transform: translateY(-6px); }
+
+  .step-num {
+    font-family: 'Righteous', cursive;
+    font-size: 3rem;
+    line-height: 1;
+    margin-bottom: 0.8rem;
+  }
+  .step-s1 .step-num { color: var(--coral); }
+  .step-s2 .step-num { color: var(--mint); }
+  .step-s3 .step-num { color: var(--lavender); }
+  .step-s4 .step-num { color: var(--peach); }
+
+  .process-step h3 { font-weight: 700; margin-bottom: 0.5rem; color: var(--dark); }
+  .process-step p { font-size: 0.88rem; color: #666; line-height: 1.6; }
+
+  /* ===== CONTACT ===== */
+  #contact {
+    background: var(--dark);
+    position: relative;
+    overflow: hidden;
+    text-align: center;
+  }
+  #contact .section-tag { color: var(--mint); }
+  #contact .section-title { color: #fff; }
+
+  .contact-bg-text {
+    position: absolute;
+    font-family: 'Righteous', cursive;
+    font-size: 18vw;
+    color: rgba(255,255,255,0.03);
+    white-space: nowrap;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none; user-select: none;
+    z-index: 0;
+  }
+
+  .contact-inner { position: relative; z-index: 2; max-width: 600px; margin: 0 auto; }
+  .contact-desc {
+    color: rgba(255,255,255,0.65);
+    font-size: 1.1rem; line-height: 1.7;
+    margin: 1.5rem 0 2.5rem;
+  }
+
+  .contact-email {
+    display: inline-flex; align-items: center; gap: 0.7rem;
+    background: var(--yellow); color: var(--dark);
+    padding: 1.1rem 2.5rem;
+    border-radius: 50px;
+    font-weight: 700; font-size: 1.1rem;
+    text-decoration: none;
+    border: 2.5px solid var(--yellow);
+    transition: all 0.2s;
+    box-shadow: 6px 6px 0 var(--coral);
+  }
+  .contact-email:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 9px 9px 0 var(--coral);
+  }
+
+  .contact-note {
+    color: rgba(255,255,255,0.4);
+    font-size: 0.85rem; margin-top: 1.5rem;
+  }
+
+  /* ===== FOOTER ===== */
+  footer {
+    background: #111;
+    color: rgba(255,255,255,0.5);
+    text-align: center;
+    padding: 1.5rem;
+    font-size: 0.85rem;
+  }
+  footer span { color: var(--coral); }
+
+  /* ===== SCROLL ANIMATIONS ===== */
+  .reveal {
+    opacity: 0; transform: translateY(40px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    #hero {
+      grid-template-columns: 1fr;
+      padding-top: 7rem;
+    }
+    .hero-visual { display: none; }
+    .skills-layout { grid-template-columns: 1fr; }
+    nav ul { display: none; }
+  }
+
+  /* Marquee ticker */
+  .ticker-wrap {
+    background: var(--coral);
+    border-top: 2px solid var(--dark);
+    border-bottom: 2px solid var(--dark);
+    overflow: hidden; padding: 0.8rem 0;
+  }
+  .ticker {
+    display: flex; gap: 3rem;
+    animation: ticker 20s linear infinite;
+    white-space: nowrap;
+  }
+  .ticker-item {
+    font-family: 'Righteous', cursive;
+    font-size: 1rem;
+    color: #fff;
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  .ticker-item::after { content: '★'; color: var(--yellow); }
+  @keyframes ticker {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Custom Cursor -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-trail" id="cursorTrail"></div>
+
+<!-- NAVBAR -->
+<nav>
+  <a href="#hero" class="nav-logo">Sam<span>riddhi</span></a>
+  <ul>
+    <li><a href="#work">Work</a></li>
+    <li><a href="#skills">Skills</a></li>
+    <li><a href="#why">Why Me</a></li>
+    <li><a href="#process">Process</a></li>
+    <li><a href="#contact" class="nav-cta">Hire Me ✦</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="hero-text">
+    <div class="hero-badge">Available for freelance projects</div>
+    <h1 class="hero-name">
+      Hey, I'm<br>
+      <span class="highlight">Samriddhi</span>
+    </h1>
+    <p class="hero-title">✂️ Video Editor &amp; Visual Storyteller</p>
+    <p class="hero-desc">
+      I turn raw footage into scroll-stopping stories. From reels to brand films — 
+      I bring your vision to life with colour, rhythm, and a whole lot of heart.
+    </p>
+    <div class="hero-btns">
+      <a href="#work" class="btn-primary">See My Work ↓</a>
+      <a href="#contact" class="btn-secondary">Let's Collaborate ✦</a>
+    </div>
+  </div>
+
+  <div class="hero-visual">
+    <div class="hero-card">
+      <div class="hero-card-tag">My Toolkit 🛠️</div>
+      <div class="tools-grid">
+        <span class="tool-chip tc-1">CapCut</span>
+        <span class="tool-chip tc-2">Canva</span>
+        <span class="tool-chip tc-3">Premiere Pro</span>
+        <span class="tool-chip tc-4">DaVinci</span>
+        <span class="tool-chip tc-5">Photoshop</span>
+        <span class="tool-chip tc-6">VN Editor</span>
+        <span class="tool-chip tc-7">After Effects</span>
+      </div>
+      <div class="hero-stat">
+        <div class="stat-item">
+          <span class="stat-num">100%</span>
+          <span class="stat-label">Dedication</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">∞</span>
+          <span class="stat-label">Creativity</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-num">❤️</span>
+          <span class="stat-label">Happy Clients</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker">
+    <span class="ticker-item">Video Editing</span>
+    <span class="ticker-item">Reels & Shorts</span>
+    <span class="ticker-item">Brand Stories</span>
+    <span class="ticker-item">Color Grading</span>
+    <span class="ticker-item">Motion Graphics</span>
+    <span class="ticker-item">Content Creation</span>
+    <span class="ticker-item">Video Editing</span>
+    <span class="ticker-item">Reels & Shorts</span>
+    <span class="ticker-item">Brand Stories</span>
+    <span class="ticker-item">Color Grading</span>
+    <span class="ticker-item">Motion Graphics</span>
+    <span class="ticker-item">Content Creation</span>
+  </div>
+</div>
+
+<!-- WORK -->
+<section id="work">
+  <div class="work-header">
+    <div>
+      <div class="section-tag">✦ My Work</div>
+      <h2 class="section-title">Fresh off the<br>timeline ✂️</h2>
+      <p class="section-sub">A peek into some of my favourite edits — every frame crafted with intention and a whole lot of joy.</p>
+    </div>
+  </div>
+
+  <div class="video-grid">
+    <div class="video-card reveal">
+      <video controls playsinline preload="metadata">
+        <source src="lv_0_20250329213804.mp4" type="video/mp4"/>
+        Your browser does not support video.
+      </video>
+      <div class="video-card-info">
+        <span class="video-card-label label-reel">Reel Edit</span>
+        <p class="video-card-title">Dynamic Visual Story</p>
+      </div>
+    </div>
+
+    <div class="video-card reveal" style="transition-delay:0.15s">
+      <video controls playsinline preload="metadata">
+        <source src="SaveClip_App_AQOxw5ra7oetwrG7PQiotNRZFFtVSNBz8j-doNrO9VS-QM15zaCPXSUFNsIynEqFzSMwU1tGnGsxDfPsGvsBJu0aQHYBBrXP47-6E1g.mp4" type="video/mp4"/>
+        Your browser does not support video.
+      </video>
+      <div class="video-card-info">
+        <span class="video-card-label label-social">Social Content</span>
+        <p class="video-card-title">Scroll-Stopping Edit</p>
+      </div>
+    </div>
+
+    <div class="video-card reveal" style="transition-delay:0.3s">
+      <video controls playsinline preload="metadata">
+        <source src="SaveClip_App_AQNR9rlOQt0Hdhec_7wlRi9phIXnuz2n5EukkOpGam8IO7r4qEjtr7b2v3HPZD4AQmBpSdWA1ybvT9TC14vIKbEc.mp4" type="video/mp4"/>
+        Your browser does not support video.
+      </video>
+      <div class="video-card-info">
+        <span class="video-card-label label-edit">Creative Edit</span>
+        <p class="video-card-title">Cinematic Vibes</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SKILLS -->
+<section id="skills">
+  <div class="skills-layout">
+    <div class="skills-text reveal">
+      <div class="section-tag">✦ Skills</div>
+      <h2 class="section-title">Crafted with<br>every tool 🎨</h2>
+      <p class="section-sub">
+        Years of practice across the most powerful editing suites out there. 
+        Whether it's a punchy reel or a polished brand film — I've got the tools and the taste.
+      </p>
+      <div class="skills-list">
+        <div class="skill-bar-item">
+          <div class="skill-bar-top"><span>Video Editing</span><span>98%</span></div>
+          <div class="skill-bar-track"><div class="skill-bar-fill" style="width:98%;background:var(--coral)"></div></div>
+        </div>
+        <div class="skill-bar-item">
+          <div class="skill-bar-top"><span>Color Grading</span><span>90%</span></div>
+          <div class="skill-bar-track"><div class="skill-bar-fill" style="width:90%;background:var(--lavender)"></div></div>
+        </div>
+        <div class="skill-bar-item">
+          <div class="skill-bar-top"><span>Motion Graphics</span><span>85%</span></div>
+          <div class="skill-bar-track"><div class="skill-bar-fill" style="width:85%;background:var(--mint)"></div></div>
+        </div>
+        <div class="skill-bar-item">
+          <div class="skill-bar-top"><span>Graphic Design</span><span>88%</span></div>
+          <div class="skill-bar-track"><div class="skill-bar-fill" style="width:88%;background:var(--peach)"></div></div>
+        </div>
+        <div class="skill-bar-item">
+          <div class="skill-bar-top"><span>Reels & Shorts</span><span>95%</span></div>
+          <div class="skill-bar-track"><div class="skill-bar-fill" style="width:95%;background:var(--yellow)"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tools-showcase reveal" style="transition-delay:0.2s">
+      <div class="tool-box tb-1">
+        <span class="tool-icon">🎬</span>
+        <span class="tool-name">CapCut</span>
+      </div>
+      <div class="tool-box tb-2">
+        <span class="tool-icon">🎨</span>
+        <span class="tool-name">Canva</span>
+      </div>
+      <div class="tool-box tb-3">
+        <span class="tool-icon">🎞️</span>
+        <span class="tool-name">Premiere Pro</span>
+      </div>
+      <div class="tool-box tb-4">
+        <span class="tool-icon">🌈</span>
+        <span class="tool-name">DaVinci Resolve</span>
+      </div>
+      <div class="tool-box tb-5">
+        <span class="tool-icon">🖼️</span>
+        <span class="tool-name">Photoshop</span>
+      </div>
+      <div class="tool-box tb-6">
+        <span class="tool-icon">✂️</span>
+        <span class="tool-name">VN Editor</span>
+      </div>
+      <div class="tool-box tb-7">
+        <span class="tool-icon">⚡</span>
+        <span class="tool-name">After Effects</span>
+      </div>
+      <div class="tool-box tb-8">
+        <span class="tool-icon">🎵</span>
+        <span class="tool-name">Sound Design</span>
+      </div>
+      <div class="tool-box tb-9">
+        <span class="tool-icon">📱</span>
+        <span class="tool-name">Social Formats</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY ME -->
+<section id="why">
+  <div class="section-tag">✦ Why Work With Me</div>
+  <h2 class="section-title">Not just an editor —<br>your creative partner 🤝</h2>
+
+  <div class="why-grid">
+    <div class="why-card reveal">
+      <span class="why-icon">🎯</span>
+      <h3>Vision-First Approach</h3>
+      <p>I take time to understand your brand, your audience, and your goals before a single cut. The edit serves the story.</p>
+    </div>
+    <div class="why-card reveal" style="transition-delay:0.1s">
+      <span class="why-icon">💬</span>
+      <h3>Open Communication</h3>
+      <p>No ghosting, no vague updates. I keep you in the loop at every stage and welcome feedback openly.</p>
+    </div>
+    <div class="why-card reveal" style="transition-delay:0.2s">
+      <span class="why-icon">⏰</span>
+      <h3>On-Time Delivery</h3>
+      <p>Deadlines are sacred. I plan ahead and deliver what I promised, when I promised it — always.</p>
+    </div>
+    <div class="why-card reveal" style="transition-delay:0.3s">
+      <span class="why-icon">🔁</span>
+      <h3>Revisions Welcome</h3>
+      <p>Your satisfaction is the goal. I offer revisions because great work is a collaboration, not a one-way street.</p>
+    </div>
+    <div class="why-card reveal" style="transition-delay:0.4s">
+      <span class="why-icon">✨</span>
+      <h3>Attention to Detail</h3>
+      <p>From colour tones to audio levels — I obsess over the tiny things that make the big difference in final output.</p>
+    </div>
+    <div class="why-card reveal" style="transition-delay:0.5s">
+      <span class="why-icon">🌱</span>
+      <h3>Always Evolving</h3>
+      <p>Trends change fast. I stay on top of new styles, transitions, and platform demands so your content stays fresh.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PROCESS -->
+<section id="process">
+  <div style="text-align:center; max-width:600px; margin: 0 auto 0.5rem;">
+    <div class="section-tag" style="justify-content:center;">✦ The Process</div>
+    <h2 class="section-title">How we make<br>magic happen 🪄</h2>
+  </div>
+  <div class="process-steps">
+    <div class="process-step step-s1 reveal">
+      <div class="step-num">01</div>
+      <h3>Discovery Call</h3>
+      <p>We chat about your vision, style, platform, and goals. I listen more than I talk at this stage.</p>
+    </div>
+    <div class="process-step step-s2 reveal" style="transition-delay:0.1s">
+      <div class="step-num">02</div>
+      <h3>Footage & Brief</h3>
+      <p>You share your raw footage and any references. I study everything before touching the timeline.</p>
+    </div>
+    <div class="process-step step-s3 reveal" style="transition-delay:0.2s">
+      <div class="step-num">03</div>
+      <h3>The Edit</h3>
+      <p>I craft the first version — cutting, grading, syncing, and adding the magic touches that make it pop.</p>
+    </div>
+    <div class="process-step step-s4 reveal" style="transition-delay:0.3s">
+      <div class="step-num">04</div>
+      <h3>Review & Deliver</h3>
+      <p>You review, we refine if needed, and then I deliver in the formats you need — ready to publish.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="contact-bg-text">HELLO</div>
+  <div class="contact-inner reveal">
+    <div class="section-tag" style="justify-content:center;">✦ Get In Touch</div>
+    <h2 class="section-title">Ready to create<br>something amazing? 🚀</h2>
+    <p class="contact-desc">
+      Whether you have a project in mind or just want to explore what we could create together — 
+      I'd love to hear from you. Let's make something that makes people stop scrolling.
+    </p>
+    <a href="mailto:samriddhipandey452@gmail.com" class="contact-email">
+      📧 samriddhipandey452@gmail.com
+    </a>
+    <p class="contact-note">I typically reply within 24 hours ✦</p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>Made with <span>♥</span> by Samriddhi &nbsp;·&nbsp; Video Editor &amp; Visual Storyteller &nbsp;·&nbsp; <span>©2025</span></p>
+</footer>
+
+<script>
+  // Cursor
+  const cursor = document.getElementById('cursor');
+  const trail = document.getElementById('cursorTrail');
+  document.addEventListener('mousemove', e => {
+    cursor.style.left = e.clientX + 'px';
+    cursor.style.top = e.clientY + 'px';
+    setTimeout(() => {
+      trail.style.left = e.clientX + 'px';
+      trail.style.top = e.clientY + 'px';
+    }, 100);
+  });
+  document.querySelectorAll('a,button,video').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      cursor.style.transform = 'translate(-50%,-50%) scale(2)';
+      cursor.style.background = 'var(--lavender)';
+    });
+    el.addEventListener('mouseleave', () => {
+      cursor.style.transform = 'translate(-50%,-50%) scale(1)';
+      cursor.style.background = 'var(--coral)';
+    });
+  });
+
+  // Scroll reveal
+  const revealEls = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); }
+    });
+  }, { threshold: 0.12 });
+  revealEls.forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
